@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Put Scanner — Proof of Concept</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg2: #111720;
+    --bg3: #1a2232;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8edf5;
+    --muted: #6b7a94;
+    --accent: #00d4a0;
+    --accent2: #0098ff;
+    --warn: #f5a623;
+    --danger: #ff5c5c;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0;
+    margin-bottom: 32px;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-mark {
+    width: 36px;
+    height: 36px;
+    border: 1.5px solid var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .logo-text {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .logo-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-right: 6px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .badge {
+    background: rgba(0,212,160,0.1);
+    border: 1px solid rgba(0,212,160,0.25);
+    color: var(--accent);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  /* Metrics strip */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    transition: border-color 0.2s;
+  }
+
+  .metric-card:hover { border-color: var(--border2); }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  .metric-value {
+    font-size: 26px;
+    font-weight: 600;
+    font-family: var(--mono);
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .metric-value.green { color: var(--accent); }
+  .metric-value.blue { color: var(--accent2); }
+  .metric-value.warn { color: var(--warn); }
+
+  .metric-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: var(--mono);
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-end;
+  }
+
+  .filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 140px;
+  }
+
+  .filter-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 120px;
+    height: 3px;
+    background: var(--bg3);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+
+  .filter-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 44px;
+    font-weight: 500;
+  }
+
+  .scan-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    padding: 9px 22px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+
+  .scan-btn:hover { opacity: 0.88; }
+  .scan-btn:active { transform: scale(0.97); }
+
+  .scan-btn.scanning {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  /* Formula strip */
+  .formula-strip {
+    background: rgba(0,152,255,0.07);
+    border: 1px solid rgba(0,152,255,0.18);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .formula-strip span { color: var(--accent2); font-weight: 500; }
+
+  /* Table */
+  .table-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .table-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .table-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: var(--mono);
+  }
+
+  .table-meta {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .scroll-x { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead th {
+    padding: 10px 14px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
+  }
+
+  thead th:first-child { text-align: left; }
+  thead th:hover { color: var(--text); }
+  thead th.sorted { color: var(--accent); }
+
+  thead th .sort-arrow { margin-left: 4px; opacity: 0.5; }
+  thead th.sorted .sort-arrow { opacity: 1; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+    animation: fadeIn 0.3s ease both;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  td {
+    padding: 11px 14px;
+    text-align: right;
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+
+  td:first-child { text-align: left; }
+
+  .rank-num {
+    color: var(--muted);
+    font-size: 11px;
+    width: 24px;
+    display: inline-block;
+  }
+
+  .ticker-chip {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    padding: 2px 8px;
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    color: var(--text);
+  }
+
+  .type-etf .ticker-chip {
+    border-color: rgba(0,152,255,0.35);
+    color: var(--accent2);
+  }
+
+  .aroc-high { color: var(--accent); font-weight: 500; }
+  .aroc-mid  { color: var(--warn); }
+  .aroc-low  { color: var(--muted); }
+
+  .earn-yes {
+    background: rgba(255,92,92,0.12);
+    color: var(--danger);
+    border: 1px solid rgba(255,92,92,0.25);
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 10px;
+  }
+
+  .earn-no {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .progress-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .progress-bar {
+    width: 60px;
+    height: 4px;
+    background: var(--bg3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+    transition: width 0.6s ease;
+  }
+
+  .positive { color: var(--accent); }
+  .neutral  { color: var(--text); }
+
+  /* Footer */
+  footer {
+    margin-top: 40px;
+    padding: 24px 0 40px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer-note {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    max-width: 600px;
+    line-height: 1.7;
+  }
+
+  .poc-badge {
+    background: rgba(245,166,35,0.1);
+    border: 1px solid rgba(245,166,35,0.3);
+    color: var(--warn);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 5px 12px;
+    border-radius: 5px;
+  }
+
+  /* Loading overlay */
+  .scan-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,14,20,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .scan-overlay.active { display: flex; }
+
+  .scan-spinner {
+    width: 40px;
+    height: 40px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .scan-msg {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .scan-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Tooltip */
+  .tooltip-wrap { position: relative; display: inline-block; }
+  .tooltip-wrap .tip {
+    display: none;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 6px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    z-index: 10;
+    line-height: 1.5;
+  }
+  .tooltip-wrap:hover .tip { display: block; }
+
+  @media (max-width: 640px) {
+    .filter-bar { gap: 14px; }
+    .scan-btn { margin-left: 0; width: 100%; }
+    .metrics { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scan-overlay" id="overlay">
+  <div class="scan-spinner"></div>
+  <div class="scan-msg" id="scan-msg">Scanning options chains...</div>
+  <div class="scan-sub" id="scan-sub">Fetching live data from market feeds</div>
+</div>
+
+<div class="container">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">PS</div>
+        <div>
+          <div class="logo-text">Premium Put Scanner</div>
+          <div class="logo-sub">Income generation · ≤30 DTE · Risk-adjusted ranking</div>
+        </div>
+      </div>
+      <div class="status-bar">
+        <span><span class="status-dot"></span>Live demo</span>
+        <span id="scan-time">Last scan: today 09:34 ET</span>
+        <span class="badge">PROOF OF CONCEPT</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Metrics strip -->
+  <div class="metrics" id="metrics">
+    <div class="metric-card">
+      <div class="metric-label">Tickers scanned</div>
+      <div class="metric-value blue" id="m-tickers">28</div>
+      <div class="metric-sub">from watchlist</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Qualifying contracts</div>
+      <div class="metric-value green" id="m-contracts">—</div>
+      <div class="metric-sub">pass all filters</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Top AROC</div>
+      <div class="metric-value green" id="m-toparoc">—</div>
+      <div class="metric-sub">annualised</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Avg premium</div>
+      <div class="metric-value warn" id="m-avgprem">—</div>
+      <div class="metric-sub">per contract (mid)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Earnings flags</div>
+      <div class="metric-value" id="m-earnflags" style="color:var(--danger)">—</div>
+      <div class="metric-sub">in results (avoid)</div>
+    </div>
+  </div>
+
+  <!-- Formula strip -->
+  <div class="formula-strip">
+    <span style="color:var(--muted)">Ranking formula:</span>
+    <span>AROC % = ( Premium ÷ Strike ) × ( 365 ÷ DTE ) × 100</span>
+    <span style="color:var(--muted); margin-left:8px;">Higher = more income per dollar of capital, annualised</span>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <div class="filter-label">Min DTE</div>
+      <div class="filter-row">
+        <input type="range" min="3" max="20" step="1" value="7" id="f-mindte" oninput="applyFilters()">
+        <span class="filter-val" id="f-mindte-v">7d</span>
+      </div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Max DTE</div>
+      <div class="filter-row">
+        <input type="range" min="10" max="30" step="1" value="30" id="f-maxdte" oninput="applyFilters()">
+        <span class="filter-val" id="f-maxdte-v">30d</span>
+      </div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Min AROC %</div>
+      <div class="filter-row">
+        <input type="range" min="5" max="80" step="5" value="15" id="f-minaroc" oninput="applyFilters()">
+        <span class="filter-val" id="f-minaroc-v">15%</span>
+      </div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Max moneyness %</div>
+      <div class="filter-row">
+        <input type="range" min="80" max="99" step="1" value="97" id="f-mono" oninput="applyFilters()">
+        <span class="filter-val" id="f-mono-v">97%</span>
+      </div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Hide earnings risk</div>
+      <div class="filter-row" style="height:28px;align-items:center;">
+        <input type="checkbox" id="f-noearnings" onchange="applyFilters()" style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;">
+        <span style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:6px;">Exclude</span>
+      </div>
+    </div>
+    <button class="scan-btn" id="rescan-btn" onclick="runScan()">Re-scan ↻</button>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap">
+    <div class="table-header">
+      <span class="table-title" id="table-title">Top puts by AROC — all filters applied</span>
+      <span class="table-meta" id="table-meta">Click column headers to sort</span>
+    </div>
+    <div class="scroll-x">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('rank')">#</th>
+            <th onclick="sortBy('ticker')" style="text-align:left;">Ticker <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('type')" style="text-align:left;">Type <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('stockPrice')">Stock price <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('strike')">Strike <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('dte')">DTE <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('premium')">Premium <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('iv')">IV % <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('cashPerContract')">Cash / contract <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('capitalAtRisk')">Capital at risk <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('rawYield')">Raw yield <span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('aroc')" class="sorted">AROC % <span class="sort-arrow">↓</span></th>
+            <th onclick="sortBy('earnings')">Earnings risk <span class="sort-arrow">↕</span></th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-note">
+      AROC = Annualised Return on Capital = (Premium ÷ Strike) × (365 ÷ DTE) × 100. 
+      Capital at risk = Strike × 100 (cost to take assignment on 1 contract). 
+      This is a proof-of-concept demo using representative sample data. 
+      Live version connects to real-time options feeds via Python backend.
+    </div>
+    <div class="poc-badge">Demo · Sample data only · Not financial advice</div>
+  </footer>
+</div>
+
+<script>
+const RAW_DATA = [
+  { ticker:"NVDA", type:"equity", stockPrice:875.50, strike:820, expiry:"2025-05-02", dte:14, premium:4.80, iv:52, earnings:false },
+  { ticker:"META", type:"equity", stockPrice:512.30, strike:480, expiry:"2025-05-02", dte:14, premium:3.20, iv:44, earnings:false },
+  { ticker:"AAPL", type:"equity", stockPrice:189.40, strike:180, expiry:"2025-05-09", dte:21, premium:1.75, iv:28, earnings:false },
+  { ticker:"SPY",  type:"etf",    stockPrice:522.10, strike:505, expiry:"2025-05-02", dte:14, premium:3.40, iv:18, earnings:false },
+  { ticker:"QQQ",  type:"etf",    stockPrice:441.80, strike:425, expiry:"2025-05-02", dte:14, premium:2.90, iv:22, earnings:false },
+  { ticker:"AMZN", type:"equity", stockPrice:194.20, strike:182, expiry:"2025-05-09", dte:21, premium:1.55, iv:34, earnings:false },
+  { ticker:"GOOGL",type:"equity", stockPrice:171.50, strike:162, expiry:"2025-05-09", dte:21, premium:1.30, iv:31, earnings:true  },
+  { ticker:"MSFT", type:"equity", stockPrice:421.80, strike:400, expiry:"2025-05-09", dte:21, premium:2.85, iv:26, earnings:true  },
+  { ticker:"JPM",  type:"equity", stockPrice:207.40, strike:197, expiry:"2025-05-16", dte:28, premium:2.10, iv:23, earnings:false },
+  { ticker:"GS",   type:"equity", stockPrice:498.30, strike:470, expiry:"2025-05-16", dte:28, premium:4.50, iv:27, earnings:false },
+  { ticker:"IWM",  type:"etf",    stockPrice:209.50, strike:200, expiry:"2025-05-02", dte:14, premium:1.60, iv:24, earnings:false },
+  { ticker:"XLF",  type:"etf",    stockPrice:44.20,  strike:42,  expiry:"2025-05-09", dte:21, premium:0.38, iv:20, earnings:false },
+  { ticker:"BAC",  type:"equity", stockPrice:41.80,  strike:39,  expiry:"2025-05-09", dte:21, premium:0.42, iv:28, earnings:false },
+  { ticker:"V",    type:"equity", stockPrice:278.60, strike:265, expiry:"2025-05-16", dte:28, premium:2.20, iv:19, earnings:false },
+  { ticker:"XLE",  type:"etf",    stockPrice:89.40,  strike:85,  expiry:"2025-05-02", dte:14, premium:0.92, iv:26, earnings:false },
+  { ticker:"CVX",  type:"equity", stockPrice:161.20, strike:153, expiry:"2025-05-09", dte:21, premium:1.45, iv:22, earnings:false },
+  { ticker:"GLD",  type:"etf",    stockPrice:218.30, strike:208, expiry:"2025-05-16", dte:28, premium:1.80, iv:14, earnings:false },
+  { ticker:"XOM",  type:"equity", stockPrice:119.80, strike:113, expiry:"2025-05-09", dte:21, premium:0.88, iv:21, earnings:false },
+  { ticker:"HD",   type:"equity", stockPrice:348.50, strike:330, expiry:"2025-05-16", dte:28, premium:2.70, iv:20, earnings:false },
+  { ticker:"UNH",  type:"equity", stockPrice:524.90, strike:495, expiry:"2025-05-16", dte:28, premium:4.20, iv:22, earnings:false },
+  { ticker:"WMT",  type:"equity", stockPrice:96.40,  strike:91,  expiry:"2025-05-09", dte:21, premium:0.72, iv:19, earnings:false },
+  { ticker:"KO",   type:"equity", stockPrice:63.20,  strike:60,  expiry:"2025-05-16", dte:28, premium:0.45, iv:16, earnings:false },
+  { ticker:"TLT",  type:"etf",    stockPrice:91.80,  strike:87,  expiry:"2025-05-09", dte:21, premium:0.68, iv:17, earnings:false },
+  { ticker:"XLK",  type:"etf",    stockPrice:213.40, strike:202, expiry:"2025-05-02", dte:14, premium:1.85, iv:23, earnings:false },
+];
+
+function computeAroc(premium, strike, dte) {
+  return ((premium / strike) * (365 / dte) * 100);
+}
+
+function computeAll(data) {
+  return data.map(d => ({
+    ...d,
+    aroc: computeAroc(d.premium, d.strike, d.dte),
+    cashPerContract: d.premium * 100,
+    capitalAtRisk: d.strike * 100,
+    rawYield: (d.premium / d.strike) * 100,
+  }));
+}
+
+let allData = computeAll(RAW_DATA);
+let currentSort = { key: 'aroc', dir: -1 };
+let currentData = [];
+
+function applyFilters() {
+  const minDte = parseInt(document.getElementById('f-mindte').value);
+  const maxDte = parseInt(document.getElementById('f-maxdte').value);
+  const minAroc = parseFloat(document.getElementById('f-minaroc').value);
+  const maxMono = parseFloat(document.getElementById('f-mono').value) / 100;
+  const hideEarnings = document.getElementById('f-noearnings').checked;
+
+  document.getElementById('f-mindte-v').textContent = minDte + 'd';
+  document.getElementById('f-maxdte-v').textContent = maxDte + 'd';
+  document.getElementById('f-minaroc-v').textContent = minAroc + '%';
+  document.getElementById('f-mono-v').textContent = document.getElementById('f-mono').value + '%';
+
+  currentData = allData.filter(d => {
+    if (d.dte < minDte || d.dte > maxDte) return false;
+    if (d.aroc < minAroc) return false;
+    if ((d.strike / d.stockPrice) > maxMono) return false;
+    if (hideEarnings && d.earnings) return false;
+    return true;
+  });
+
+  sortAndRender();
+  updateMetrics();
+}
+
+function sortBy(key) {
+  if (currentSort.key === key) {
+    currentSort.dir *= -1;
+  } else {
+    currentSort.key = key;
+    currentSort.dir = key === 'aroc' || key === 'cashPerContract' ? -1 : 1;
+  }
+  document.querySelectorAll('thead th').forEach(th => th.classList.remove('sorted'));
+  sortAndRender();
+}
+
+function sortAndRender() {
+  const { key, dir } = currentSort;
+  const sorted = [...currentData].sort((a, b) => {
+    let av = a[key], bv = b[key];
+    if (typeof av === 'string') av = av.toLowerCase(), bv = bv.toLowerCase();
+    return av < bv ? -dir : av > bv ? dir : 0;
+  });
+  renderTable(sorted);
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('results-body');
+  const maxAroc = Math.max(...data.map(d => d.aroc), 1);
+
+  if (data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);">No contracts match current filters — try relaxing the sliders</td></tr>`;
+    document.getElementById('table-title').textContent = 'No results — adjust filters above';
+    return;
+  }
+
+  document.getElementById('table-title').textContent = `Top ${data.length} puts by ${currentSort.key === 'aroc' ? 'AROC' : currentSort.key} — filtered`;
+
+  tbody.innerHTML = data.map((d, i) => {
+    const arocClass = d.aroc >= 40 ? 'aroc-high' : d.aroc >= 20 ? 'aroc-mid' : 'aroc-low';
+    const barPct = Math.min((d.aroc / maxAroc) * 100, 100).toFixed(1);
+    const earnHtml = d.earnings
+      ? `<span class="earn-yes">EARNINGS</span>`
+      : `<span class="earn-no">—</span>`;
+    const typeClass = d.type === 'etf' ? 'type-etf' : '';
+    const moneynessPct = ((d.strike / d.stockPrice) * 100).toFixed(1);
+
+    return `<tr style="animation-delay:${i * 0.03}s" class="${typeClass}">
+      <td><span class="rank-num">${i+1}</span></td>
+      <td><span class="ticker-chip">${d.ticker}</span></td>
+      <td style="text-align:left;color:var(--muted);font-size:11px;">${d.type.toUpperCase()}</td>
+      <td>$${d.stockPrice.toFixed(2)}</td>
+      <td>$${d.strike} <span style="color:var(--muted);font-size:10px;">(${moneynessPct}%)</span></td>
+      <td>${d.dte}d</td>
+      <td>$${d.premium.toFixed(2)}</td>
+      <td>${d.iv}%</td>
+      <td class="positive">$${d.cashPerContract.toFixed(0)}</td>
+      <td>$${d.capitalAtRisk.toLocaleString()}</td>
+      <td>${d.rawYield.toFixed(2)}%</td>
+      <td>
+        <div class="progress-bar-wrap">
+          <span class="${arocClass}">${d.aroc.toFixed(1)}%</span>
+          <div class="progress-bar"><div class="progress-bar-fill" style="width:${barPct}%;background:${d.aroc>=40?'var(--accent)':d.aroc>=20?'var(--warn)':'var(--muted)'}"></div></div>
+        </div>
+      </td>
+      <td>${earnHtml}</td>
+    </tr>`;
+  }).join('');
+}
+
+function updateMetrics() {
+  const n = currentData.length;
+  document.getElementById('m-contracts').textContent = n;
+  if (n === 0) {
+    document.getElementById('m-toparoc').textContent = '—';
+    document.getElementById('m-avgprem').textContent = '—';
+    document.getElementById('m-earnflags').textContent = '0';
+    return;
+  }
+  const maxAroc = Math.max(...currentData.map(d => d.aroc));
+  const avgPrem = currentData.reduce((s, d) => s + d.cashPerContract, 0) / n;
+  const earnCount = currentData.filter(d => d.earnings).length;
+  document.getElementById('m-toparoc').textContent = maxAroc.toFixed(1) + '%';
+  document.getElementById('m-avgprem').textContent = '$' + avgPrem.toFixed(0);
+  document.getElementById('m-earnflags').textContent = earnCount;
+}
+
+const scanMessages = [
+  ["Fetching options chains...", "Connecting to market data feed"],
+  ["Applying universe filters...", "Volume, OI, market cap checks"],
+  ["Screening event risk...", "Checking earnings calendar"],
+  ["Calculating AROC...", "( Premium ÷ Strike ) × ( 365 ÷ DTE ) × 100"],
+  ["Ranking results...", "Sorting by annualised return on capital"],
+];
+
+function runScan() {
+  const overlay = document.getElementById('overlay');
+  const btn = document.getElementById('rescan-btn');
+  overlay.classList.add('active');
+  btn.classList.add('scanning');
+  btn.textContent = 'Scanning...';
+
+  let step = 0;
+  const interval = setInterval(() => {
+    if (step < scanMessages.length) {
+      document.getElementById('scan-msg').textContent = scanMessages[step][0];
+      document.getElementById('scan-sub').textContent = scanMessages[step][1];
+      step++;
+    }
+  }, 500);
+
+  setTimeout(() => {
+    clearInterval(interval);
+    overlay.classList.remove('active');
+    btn.classList.remove('scanning');
+    btn.textContent = 'Re-scan ↻';
+    const now = new Date();
+    document.getElementById('scan-time').textContent =
+      `Last scan: today ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')} ET`;
+    applyFilters();
+  }, 2800);
+}
+
+applyFilters();
+</script>
+</body>
+</html>
